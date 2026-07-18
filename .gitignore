@@ -1,0 +1,46 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+pytest-cache-files-*/
+
+# Python environments
+.venv/
+venv/
+env/
+
+# Node and frontend build artifacts
+node_modules/
+.next/
+dist/
+build/
+
+# Environment files (keep the committed template)
+.env
+.env.local
+.env.*
+!.env.example
+
+# IDEs and editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local Docker data
+postgres-data/
+
