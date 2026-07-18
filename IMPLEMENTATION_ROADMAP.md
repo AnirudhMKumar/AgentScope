@@ -13,8 +13,8 @@
 | Phase | Name | Status |
 | --- | --- | --- |
 | 0 | Planning foundation | Complete |
-| 1 | Backend and platform foundation | Next |
-| 2 | Observability ingest and deterministic simulator | Not started |
+| 1 | Backend and platform foundation | Complete |
+| 2 | Observability ingest and deterministic simulator | Next |
 | 3 | Frontend session and timeline | Not started |
 | 4 | Trustworthy verification rule | Not started |
 | 5 | Benchmark score | Not started |
@@ -77,10 +77,10 @@
 
 **Completion checklist**
 
-- [ ] Commands and exact results recorded.
-- [ ] Clean migration verified.
-- [ ] Phase boundaries reviewed.
-- [ ] Roadmap and phase log updated.
+- [x] Commands and exact results recorded.
+- [x] Clean upgrade, downgrade, and restored upgrade verified.
+- [x] Phase boundaries reviewed; no business tables, logic, or later-phase routes exist.
+- [x] Roadmap and phase log updated.
 
 ## Phase 2 — Observability ingest and deterministic simulator
 

@@ -45,7 +45,58 @@ No real coding-agent integration is part of the MVP. The first later integration
 
 ## Current status
 
-Phase 0, planning foundation, is complete when the documents above pass the consistency audit recorded in `PHASE_LOG.md`. No application code, dependencies, infrastructure, or Git repository is created by this phase.
+Phase 1, backend and platform foundation, is complete. The repository now contains a Python 3.12 FastAPI shell, validated settings, SQLAlchemy/PostgreSQL connectivity, an empty Alembic baseline, standard API errors, `/health`, `/ready`, tests, and Docker Compose for backend plus PostgreSQL. Phase 2 has not started; there are no AgentScope business models, tables, APIs, event contracts, review rules, benchmark logic, simulator, or frontend.
+
+## Phase 1 local setup
+
+Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker Desktop, and Docker Compose.
+
+1. Copy `.env.example` to `.env`.
+2. Replace every `change-me` placeholder. Do not commit `.env`.
+3. If host port 5432 is already occupied, set `POSTGRES_PORT` to another free port such as `55432` and update the host-side `DATABASE_URL` accordingly.
+4. Start both allowed services:
+
+   ```powershell
+   docker compose up -d --build --wait
+   ```
+
+5. Verify the only application endpoints:
+
+   ```powershell
+   Invoke-RestMethod http://localhost:8000/health
+   Invoke-RestMethod http://localhost:8000/ready
+   ```
+
+6. Stop the stack when finished. The named PostgreSQL volume is preserved unless explicitly removed:
+
+   ```powershell
+   docker compose down
+   ```
+
+## Backend development checks
+
+From `backend/`:
+
+```powershell
+uv sync --extra dev --python 3.12
+uv run ruff format --check app tests alembic
+uv run ruff check app tests alembic
+uv run pytest -v
+```
+
+The integration and migration tests require the configured PostgreSQL database to be running. Type checking is not configured in Phase 1.
+
+## Migrations
+
+From `backend/`, with the root `.env` configured:
+
+```powershell
+uv run alembic upgrade head
+uv run alembic current
+uv run alembic downgrade base
+```
+
+`0001_phase1_baseline` is intentionally empty. It creates no AgentScope business tables. The backend container runs `alembic upgrade head` before starting Uvicorn.
 
 ## Guiding principles
 
