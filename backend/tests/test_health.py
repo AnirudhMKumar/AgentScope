@@ -31,10 +31,22 @@ async def test_health_returns_service_liveness(client: AsyncClient) -> None:
     assert response.json() == {"status": "ok", "service": "agentscope-backend"}
 
 
-def test_application_exposes_only_phase_one_routes() -> None:
+def test_application_exposes_only_approved_phase_two_routes() -> None:
     app = create_app()
 
-    assert collect_route_paths(app.routes) == {"/health", "/ready"}
+    assert collect_route_paths(app.routes) == {
+        "/health",
+        "/ready",
+        "/api/v1/projects",
+        "/api/v1/projects/{project_id}",
+        "/api/v1/projects/{project_id}/agents",
+        "/api/v1/projects/{project_id}/agents/{agent_id}",
+        "/api/v1/projects/{project_id}/sessions",
+        "/api/v1/projects/{project_id}/sessions/{session_id}",
+        "/api/v1/projects/{project_id}/sessions/{session_id}/events",
+        "/api/v1/projects/{project_id}/sessions/{session_id}/artifacts",
+        "/api/v1/projects/{project_id}/sessions/{session_id}/artifacts/{artifact_id}",
+    }
 
 
 @pytest.mark.anyio

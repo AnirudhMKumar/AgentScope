@@ -3,9 +3,11 @@
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
@@ -70,7 +72,15 @@ def install_exception_handlers(app: FastAPI) -> None:
     async def handle_validation_error(
         _request: Request, error: RequestValidationError
     ) -> JSONResponse:
-        return _response(422, "validation_error", "Request validation failed.", error.errors())
+        return _response(
+            422, "validation_error", "Request validation failed.", jsonable_encoder(error.errors())
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def handle_integrity_error(_request: Request, _error: IntegrityError) -> JSONResponse:
+        return _response(
+            409, "persistence_conflict", "Request conflicts with immutable stored data."
+        )
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(_request: Request, error: StarletteHTTPException) -> JSONResponse:

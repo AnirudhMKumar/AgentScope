@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | 0 | Planning foundation | Complete |
 | 1 | Backend and platform foundation | Complete |
-| 2 | Observability ingest and deterministic simulator | Next |
-| 3 | Frontend session and timeline | Not started |
+| 2 | Observability ingest and deterministic simulator | Complete |
+| 3 | Frontend session and timeline | Next |
 | 4 | Trustworthy verification rule | Not started |
 | 5 | Benchmark score | Not started |
 | 6 | MVP integration and hardening | Not started |
@@ -110,10 +110,10 @@
 
 **Completion checklist**
 
-- [ ] Passing and contradiction fixtures stored and queried.
-- [ ] Edge cases and limits tested.
-- [ ] No later-phase logic present.
-- [ ] Roadmap and phase log updated.
+- [x] Passing and contradiction fixtures stored and queried.
+- [x] Edge cases and limits tested.
+- [x] No later-phase logic present.
+- [x] Roadmap and phase log updated.
 
 ## Phase 3 — Frontend session and timeline
 
