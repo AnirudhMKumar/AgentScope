@@ -1,0 +1,1 @@
+"""Versioned observability API contracts."""

@@ -1,102 +1,180 @@
 # AgentScope
 
-AgentScope is a final-year engineering project for observing, verifying, and evaluating AI coding agents in one platform. Its three modules share one normalized session record so that runtime evidence can support both trustworthy review findings and reproducible benchmark scores.
+AgentScope is a final-year engineering project for observing, verifying, and evaluating AI coding agents in one platform. Its three modules share one normalized session record so runtime evidence can support later trustworthy review findings and reproducible benchmark scores.
 
 ## Modules
 
-1. **Agent Observability Platform (foundation):** captures sessions, traces, messages, tool calls, file operations, commands, test results, errors, latency, token usage, and cost.
-2. **Trustworthy AI Code Review:** combines Git diffs, repository context, static analysis, tests, and trace evidence to produce review findings with evidence, confidence, and human decisions.
-3. **Multi-Agent Evaluation Benchmark:** compares agent configurations across task success, code quality, reliability, coordination, efficiency, and reproducibility.
-
-## MVP vertical slice
-
-The first end-to-end slice is intentionally small:
-
-1. A deterministic simulated coding agent starts a session.
-2. The simulator sends normalized events.
-3. FastAPI validates and stores them in PostgreSQL.
-4. A Next.js page displays the session and ordered event timeline.
-5. A deterministic rule produces an evidence-backed finding if the agent claims tests passed while a test event records failure.
-6. A transparent formula produces one benchmark score for the session.
-
-No real coding-agent integration is part of the MVP. The first later integration will expose exactly one tool.
-
-## Technical direction
-
-- Frontend: Next.js, TypeScript, Tailwind CSS, shadcn/ui
-- Backend: Python, FastAPI, Pydantic, SQLAlchemy, Alembic
-- Database: PostgreSQL
-- Background work: Redis and Celery only after a measured need
-- Local development: Docker Compose
-- Architecture: modular monolith with explicit module boundaries
-- MVP transport: synchronous REST ingest and read APIs; live streaming is post-MVP
-
-## Planning map
-
-- [Project vision](PROJECT_VISION.md)
-- [MVP scope](MVP_SCOPE.md)
-- [System architecture](SYSTEM_ARCHITECTURE.md)
-- [Domain model](DOMAIN_MODEL.md)
-- [Normalized event schema](EVENT_SCHEMA.md)
-- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
-- [Team responsibilities](TEAM_RESPONSIBILITIES.md)
-- [Instructions for future coding sessions](AGENTS.md)
-- [Phase history](PHASE_LOG.md)
+1. **Agent Observability Platform (foundation):** captures sessions, traces, messages, tool calls, file operations, commands, test results, errors, latency, token usage, cost, and artifact metadata.
+2. **Trustworthy AI Code Review:** will combine Git diffs, repository context, static analysis, tests, and trace evidence to produce findings with evidence, confidence, and human decisions.
+3. **Multi-Agent Evaluation Benchmark:** will compare agent configurations across task success, code quality, reliability, coordination, efficiency, and reproducibility.
 
 ## Current status
 
-Phase 1, backend and platform foundation, is complete. The repository now contains a Python 3.12 FastAPI shell, validated settings, SQLAlchemy/PostgreSQL connectivity, an empty Alembic baseline, standard API errors, `/health`, `/ready`, tests, and Docker Compose for backend plus PostgreSQL. Phase 2 has not started; there are no AgentScope business models, tables, APIs, event contracts, review rules, benchmark logic, simulator, or frontend.
+Phase 2, observability ingest and deterministic simulator, is complete. The backend provides PostgreSQL persistence for Project, Agent, Session, Trace, Span, Event, and Artifact metadata; strict normalized event schema `1.0`; ordered timeline and session-summary reads; and passing plus failed-test/false-claim simulator fixtures.
 
-## Phase 1 local setup
+Phase 3, the frontend session and timeline, is next. No frontend, Alert persistence, review behavior, contradiction detection, benchmark behavior, WebSockets, Redis, Celery, authentication, or real agent integration exists yet.
+
+## Architecture
+
+AgentScope remains a modular monolith. The Phase 2 observability module follows this dependency direction:
+
+```text
+FastAPI contracts and routes
+        -> application service
+        -> repository port / SQLAlchemy repository
+        -> PostgreSQL
+```
+
+Routes never query ORM models directly. The deterministic simulator depends only on the public HTTP API and `httpx`; it does not import ORM models, repositories, or database sessions.
+
+## Local setup
 
 Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker Desktop, and Docker Compose.
 
-1. Copy `.env.example` to `.env`.
-2. Replace every `change-me` placeholder. Do not commit `.env`.
-3. If host port 5432 is already occupied, set `POSTGRES_PORT` to another free port such as `55432` and update the host-side `DATABASE_URL` accordingly.
-4. Start both allowed services:
+1. Copy `.env.example` to `.env` and replace every `change-me` placeholder. Never commit `.env`.
+2. If host port 5432 is occupied, choose another free `POSTGRES_PORT` and make the host-side `DATABASE_URL` agree. PostgreSQL still uses port 5432 inside Compose.
+3. Start the backend and PostgreSQL:
 
    ```powershell
    docker compose up -d --build --wait
+   docker compose ps
    ```
 
-5. Verify the only application endpoints:
+4. Verify platform health:
 
    ```powershell
    Invoke-RestMethod http://localhost:8000/health
    Invoke-RestMethod http://localhost:8000/ready
    ```
 
-6. Stop the stack when finished. The named PostgreSQL volume is preserved unless explicitly removed:
+5. Stop the stack when finished. The named volume is preserved unless explicitly removed:
 
    ```powershell
    docker compose down
    ```
 
-## Backend development checks
+FastAPI OpenAPI, Swagger, and Redoc remain disabled.
+
+## Public API
+
+Platform routes:
+
+```text
+GET /health
+GET /ready
+```
+
+Phase 2 routes:
+
+```text
+POST /api/v1/projects
+GET  /api/v1/projects
+GET  /api/v1/projects/{project_id}
+
+POST /api/v1/projects/{project_id}/agents
+GET  /api/v1/projects/{project_id}/agents
+GET  /api/v1/projects/{project_id}/agents/{agent_id}
+
+POST /api/v1/projects/{project_id}/sessions
+GET  /api/v1/projects/{project_id}/sessions
+GET  /api/v1/projects/{project_id}/sessions/{session_id}
+
+POST /api/v1/projects/{project_id}/sessions/{session_id}/events
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/events
+
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/artifacts
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/artifacts/{artifact_id}
+```
+
+List routes accept bounded `limit` and `offset` query parameters. The default limit is 50 and the maximum is 100. Artifact metadata is created only by a validated `artifact.created` event; there is no unrestricted artifact write route.
+
+## Event ingestion contract
+
+Only schema version `1.0` and the registered event types in `EVENT_SCHEMA.md` are accepted. Payload models forbid unexpected fields and enforce event-specific status, reference, timestamp, path, usage, and length rules.
+
+- `event_id` is the idempotency key.
+- A first valid submission returns 201 and stores one immutable event.
+- An identical retry returns 200 and the original event, without duplication.
+- Reusing an event ID with different canonical client content returns 409.
+- Reusing a sequence within a session returns 409.
+- Sequences are positive and unique but do not need to be contiguous.
+- HTTP arrival order is not canonical. An unused lower sequence may arrive after a higher sequence.
+- Timeline order is `sequence`, then `occurred_at`, then `event_id`.
+- `received_at` is assigned by PostgreSQL/server persistence and cannot be supplied by the client.
+- UTC timestamps are required. Phase 2 intentionally has no wall-clock proximity rejection, so deterministic historical fixtures remain valid; malformed, timezone-naive, and non-UTC-offset timestamps are rejected.
+
+Lifecycle events update session, trace, span, and artifact projections in the same transaction as the immutable source event. Any validation or projection failure rolls back the event insert.
+
+## Size and privacy controls
+
+| Data | Phase 2 limit |
+| --- | ---: |
+| Entire request body | 192 KiB |
+| Event payload | 128 KiB |
+| Event attributes | 16 KiB |
+| Agent configuration snapshot | 64 KiB |
+| List page | 100 items |
+
+The API returns a stable 413 error instead of silently truncating oversized input. Individual strings and collections are also bounded. File paths and working directories must be repository-relative. Fixtures contain safe summaries only; they do not contain absolute host paths, environment dumps, tokens, secrets, unrestricted stdout/stderr, or full repository file content. Phase 2 does not implement a speculative secrets detector, so real-data capture remains prohibited until the planned human-approved privacy policy and controls exist.
+
+## Session summary telemetry
+
+Session reads derive and return:
+
+- lifecycle status and agent identity;
+- start/end timestamps and duration when known;
+- event count;
+- input, output, and cached-token totals;
+- recorded cost totals grouped by currency.
+
+Unknown event usage is stored as absent. Derived numeric totals treat absent usage as zero contribution. No review finding or benchmark score is calculated in Phase 2.
+
+## Deterministic simulator
+
+From `backend/`, with the Compose stack running:
+
+```powershell
+uv run python -m simulator run --scenario passing --base-url http://localhost:8000
+uv run python -m simulator run --scenario contradiction --base-url http://localhost:8000
+```
+
+Both fixtures use seed `20260718`, deterministic occurrence timestamps, deterministic event order, and stable event/trace/span identifiers within a session. Each fixture contains exactly one `test.run.completed` event. The contradiction fixture stores a failed test followed by a `tests_passed` claim but intentionally performs no contradiction analysis.
+
+## Development checks
 
 From `backend/`:
 
 ```powershell
 uv sync --extra dev --python 3.12
-uv run ruff format --check app tests alembic
-uv run ruff check app tests alembic
-uv run pytest -v
+uv run ruff format --check app tests alembic simulator
+uv run ruff check app tests alembic simulator
+uv run python -m pytest -v
 ```
 
-The integration and migration tests require the configured PostgreSQL database to be running. Type checking is not configured in Phase 1.
+Integration and migration tests use the configured PostgreSQL database. SQLite is not used. Type checking is not configured.
 
 ## Migrations
 
-From `backend/`, with the root `.env` configured:
+From `backend/`:
 
 ```powershell
 uv run alembic upgrade head
 uv run alembic current
-uv run alembic downgrade base
+uv run alembic downgrade 0001_phase1_baseline
+uv run alembic upgrade head
 ```
 
-`0001_phase1_baseline` is intentionally empty. It creates no AgentScope business tables. The backend container runs `alembic upgrade head` before starting Uvicorn.
+`0001_phase1_baseline` remains empty. `0002_phase2_observability` creates exactly `projects`, `agents`, `sessions`, `traces`, `spans`, `events`, and `artifacts`. It creates no Alert, review, benchmark, metric, or score tables.
+
+## Known limitations
+
+- No authentication, authorization, multi-tenant security policy, or production deployment hardening.
+- No frontend or real-time transport.
+- No batch ingestion; Phase 2 exposes one-event transactional ingestion only.
+- No artifact blob storage or unrestricted content capture.
+- No Alert detector, review rule, finding decision, benchmark metric, or score.
+- No real coding-agent integration, Redis, Celery, or OpenTelemetry collector.
+- List pagination is bounded offset pagination; cursor pagination is deferred.
 
 ## Guiding principles
 

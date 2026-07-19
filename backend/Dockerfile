@@ -10,6 +10,7 @@ RUN addgroup --system agentscope && adduser --system --ingroup agentscope agents
 
 COPY pyproject.toml ./
 COPY app ./app
+COPY simulator ./simulator
 COPY alembic.ini ./
 COPY alembic ./alembic
 
