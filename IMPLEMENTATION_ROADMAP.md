@@ -15,8 +15,8 @@
 | 0 | Planning foundation | Complete |
 | 1 | Backend and platform foundation | Complete |
 | 2 | Observability ingest and deterministic simulator | Complete |
-| 3 | Frontend session and timeline | Next |
-| 4 | Trustworthy verification rule | Not started |
+| 3 | Frontend session and timeline | Complete |
+| 4 | Trustworthy verification rule | Next |
 | 5 | Benchmark score | Not started |
 | 6 | MVP integration and hardening | Not started |
 | 7 | First real one-tool agent integration | Post-MVP; not approved |
@@ -140,10 +140,10 @@
 
 **Completion checklist**
 
-- [ ] Timeline verified against stored event order.
-- [ ] Loading/empty/error states tested.
-- [ ] No future-phase functionality present.
-- [ ] Roadmap and phase log updated.
+- [x] Timeline verified against stored event order.
+- [x] Loading/empty/error states tested.
+- [x] No future-phase functionality present.
+- [x] Roadmap and phase log updated.
 
 ## Phase 4 — Trustworthy verification rule
 
