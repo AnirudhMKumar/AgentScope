@@ -10,15 +10,16 @@ AgentScope is a final-year engineering project for observing, verifying, and eva
 
 ## Current status
 
-Phase 2, observability ingest and deterministic simulator, is complete. The backend provides PostgreSQL persistence for Project, Agent, Session, Trace, Span, Event, and Artifact metadata; strict normalized event schema `1.0`; ordered timeline and session-summary reads; and passing plus failed-test/false-claim simulator fixtures.
+Phase 3, frontend session and timeline, is complete. The platform now provides a read-only Next.js interface for project selection, paginated session lists, backend-derived session summaries, and canonical event timelines with accessible stored-evidence expansion.
 
-Phase 3, the frontend session and timeline, is next. No frontend, Alert persistence, review behavior, contradiction detection, benchmark behavior, WebSockets, Redis, Celery, authentication, or real agent integration exists yet.
+Phase 4 is next but has not started. No Alert persistence, review behavior, contradiction detection, benchmark behavior, WebSockets, Redis, Celery, authentication, or real agent integration exists yet.
 
 ## Architecture
 
-AgentScope remains a modular monolith. The Phase 2 observability module follows this dependency direction:
+AgentScope remains a modular monolith. The observability and frontend read path follows this dependency direction:
 
 ```text
+Next.js Server Components -> validated REST client
 FastAPI contracts and routes
         -> application service
         -> repository port / SQLAlchemy repository
@@ -29,22 +30,23 @@ Routes never query ORM models directly. The deterministic simulator depends only
 
 ## Local setup
 
-Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker Desktop, and Docker Compose.
+Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22+, pnpm 10.11, Docker Desktop, and Docker Compose.
 
 1. Copy `.env.example` to `.env` and replace every `change-me` placeholder. Never commit `.env`.
 2. If host port 5432 is occupied, choose another free `POSTGRES_PORT` and make the host-side `DATABASE_URL` agree. PostgreSQL still uses port 5432 inside Compose.
-3. Start the backend and PostgreSQL:
+3. Start PostgreSQL, the backend, and the frontend:
 
    ```powershell
    docker compose up -d --build --wait
    docker compose ps
    ```
 
-4. Verify platform health:
+4. Open `http://localhost:3000` and verify platform health:
 
    ```powershell
    Invoke-RestMethod http://localhost:8000/health
    Invoke-RestMethod http://localhost:8000/ready
+   Invoke-WebRequest http://localhost:3000
    ```
 
 5. Stop the stack when finished. The named volume is preserved unless explicitly removed:
@@ -140,6 +142,31 @@ uv run python -m simulator run --scenario contradiction --base-url http://localh
 
 Both fixtures use seed `20260718`, deterministic occurrence timestamps, deterministic event order, and stable event/trace/span identifiers within a session. Each fixture contains exactly one `test.run.completed` event. The contradiction fixture stores a failed test followed by a `tests_passed` claim but intentionally performs no contradiction analysis.
 
+## Frontend development
+
+The frontend uses fresh server-side reads through `AGENTSCOPE_API_BASE_URL`; it does not expose the backend URL through `NEXT_PUBLIC_*` or query PostgreSQL directly.
+
+From `frontend/`:
+
+```powershell
+pnpm install --frozen-lockfile
+$env:AGENTSCOPE_API_BASE_URL="http://localhost:8000"
+pnpm dev
+```
+
+Create simulator data with the commands above, then open `http://localhost:3000`. Frontend checks are:
+
+```powershell
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+The UI retrieves every bounded 100-item event page before rendering a timeline, preserves the combined backend event order exactly, and validates Project, Agent, Session, Event, Artifact, and error-envelope responses at runtime. Decimal costs remain strings grouped by their original currency. See `frontend/README.md` and `frontend/DESIGN.md` for operating and visual contracts.
+
 ## Development checks
 
 From `backend/`:
@@ -169,7 +196,7 @@ uv run alembic upgrade head
 ## Known limitations
 
 - No authentication, authorization, multi-tenant security policy, or production deployment hardening.
-- No frontend or real-time transport.
+- No real-time transport; frontend data is refreshed only by navigation or an explicit page retry.
 - No batch ingestion; Phase 2 exposes one-event transactional ingestion only.
 - No artifact blob storage or unrestricted content capture.
 - No Alert detector, review rule, finding decision, benchmark metric, or score.

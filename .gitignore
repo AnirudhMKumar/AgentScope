@@ -18,9 +18,14 @@ env/
 
 # Node and frontend build artifacts
 node_modules/
+.pnpm-store/
 .next/
 dist/
+*.tsbuildinfo
 build/
+playwright-report/
+test-results/
+coverage/
 
 # Environment files (keep the committed template)
 .env
