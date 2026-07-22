@@ -60,6 +60,26 @@ function page(path: string, limit: number, offset: number): string {
   return `${path}?${query}`;
 }
 
+const EVENT_PAGE_SIZE = 100;
+// This is a fail-closed safety ceiling, not a presentation limit: 10,000 pages permits one million events.
+const MAX_EVENT_PAGES = 10_000;
+
+async function requestPaginatedCollection<T>(path: string, schema: z.ZodType<T[]>, context: string): Promise<T[]> {
+  const values: T[] = [];
+  for (let pageNumber = 0; pageNumber < MAX_EVENT_PAGES; pageNumber += 1) {
+    const offset = pageNumber * EVENT_PAGE_SIZE;
+    const currentPage = await request(page(path, EVENT_PAGE_SIZE, offset), schema, context);
+    values.push(...currentPage);
+    if (currentPage.length < EVENT_PAGE_SIZE) return values;
+  }
+  throw new AgentScopeApiError(
+    502,
+    "pagination_limit_exceeded",
+    "The backend returned more event pages than the frontend safety limit permits.",
+    context,
+  );
+}
+
 export const api = {
   projects: (limit = 100, offset = 0) => request(page("/api/v1/projects", limit, offset), projectSchema.array(), "projects"),
   project: (projectId: string) => request(`/api/v1/projects/${projectId}`, projectSchema, "project"),
@@ -69,7 +89,11 @@ export const api = {
   session: (projectId: string, sessionId: string) =>
     request(`/api/v1/projects/${projectId}/sessions/${sessionId}`, sessionSchema, "session"),
   events: (projectId: string, sessionId: string) =>
-    request(page(`/api/v1/projects/${projectId}/sessions/${sessionId}/events`, 100, 0), eventSchema.array(), "events"),
+    requestPaginatedCollection(
+      `/api/v1/projects/${projectId}/sessions/${sessionId}/events`,
+      eventSchema.array().max(EVENT_PAGE_SIZE),
+      "events",
+    ),
   artifacts: (projectId: string, sessionId: string) =>
     request(page(`/api/v1/projects/${projectId}/sessions/${sessionId}/artifacts`, 100, 0), artifactSchema.array(), "artifacts"),
 };

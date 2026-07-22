@@ -165,7 +165,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-The UI preserves the backend event order exactly and validates Project, Agent, Session, Event, Artifact, and error-envelope responses at runtime. Decimal costs remain strings grouped by their original currency. See `frontend/README.md` and `frontend/DESIGN.md` for operating and visual contracts.
+The UI retrieves every bounded 100-item event page before rendering a timeline, preserves the combined backend event order exactly, and validates Project, Agent, Session, Event, Artifact, and error-envelope responses at runtime. Decimal costs remain strings grouped by their original currency. See `frontend/README.md` and `frontend/DESIGN.md` for operating and visual contracts.
 
 ## Development checks
 
