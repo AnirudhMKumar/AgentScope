@@ -1,4 +1,4 @@
-"""Alembic baseline and Phase 2 migration smoke tests."""
+"""Alembic baseline, observability, and review migration smoke tests."""
 
 from pathlib import Path
 
@@ -11,6 +11,7 @@ from app.db.session import get_engine
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 PHASE2_TABLES = {"projects", "agents", "sessions", "traces", "spans", "events", "artifacts"}
+PHASE4_TABLES = PHASE2_TABLES | {"review_runs", "review_findings"}
 
 
 def alembic_config() -> Config:
@@ -25,19 +26,26 @@ def test_baseline_migration_upgrades_and_downgrades_without_business_tables() ->
     command.downgrade(config, "base")
     command.upgrade(config, "0001_phase1_baseline")
     try:
-        tables = set(inspect(get_engine()).get_table_names())
-        assert tables <= {"alembic_version"}
+        assert set(inspect(get_engine()).get_table_names()) <= {"alembic_version"}
     finally:
         command.upgrade(config, "head")
 
 
 @pytest.mark.integration
-def test_phase2_migration_upgrades_and_downgrades_observability_tables() -> None:
+def test_phase2_migration_contains_only_observability_tables() -> None:
     config = alembic_config()
     command.downgrade(config, "0001_phase1_baseline")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0002_phase2_observability")
     assert set(inspect(get_engine()).get_table_names()) == PHASE2_TABLES | {"alembic_version"}
+    command.upgrade(config, "head")
 
-    command.downgrade(config, "0001_phase1_baseline")
-    assert set(inspect(get_engine()).get_table_names()) <= {"alembic_version"}
+
+@pytest.mark.integration
+def test_phase4_migration_upgrades_and_downgrades_review_tables() -> None:
+    config = alembic_config()
+    command.downgrade(config, "0002_phase2_observability")
+    command.upgrade(config, "head")
+    assert set(inspect(get_engine()).get_table_names()) == PHASE4_TABLES | {"alembic_version"}
+    command.downgrade(config, "0002_phase2_observability")
+    assert set(inspect(get_engine()).get_table_names()) == PHASE2_TABLES | {"alembic_version"}
     command.upgrade(config, "head")
