@@ -10,9 +10,9 @@ AgentScope is a final-year engineering project for observing, verifying, and eva
 
 ## Current status
 
-Phase 3, frontend session and timeline, is complete. The platform now provides a read-only Next.js interface for project selection, paginated session lists, backend-derived session summaries, and canonical event timelines with accessible stored-evidence expansion.
+Phase 4, trustworthy review and human verification, is complete. Completed sessions can now be evaluated by the deterministic `claim-tests-pass-consistency` rule, inspected through immutable evidence snapshots, and resolved with one final human decision.
 
-Phase 4 is next but has not started. No Alert persistence, review behavior, contradiction detection, benchmark behavior, WebSockets, Redis, Celery, authentication, or real agent integration exists yet.
+Phase 5 benchmarking has not started. No Alert persistence, benchmark behavior, scoring, WebSockets, Redis, Celery, authentication, authorization, or real agent integration exists.
 
 ## Architecture
 
@@ -86,6 +86,13 @@ GET  /api/v1/projects/{project_id}/sessions/{session_id}/events
 
 GET  /api/v1/projects/{project_id}/sessions/{session_id}/artifacts
 GET  /api/v1/projects/{project_id}/sessions/{session_id}/artifacts/{artifact_id}
+
+POST /api/v1/projects/{project_id}/sessions/{session_id}/reviews
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/reviews
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}/findings
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}/findings/{finding_id}
+POST /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}/findings/{finding_id}/decision
 ```
 
 List routes accept bounded `limit` and `offset` query parameters. The default limit is 50 and the maximum is 100. Artifact metadata is created only by a validated `artifact.created` event; there is no unrestricted artifact write route.
@@ -140,7 +147,7 @@ uv run python -m simulator run --scenario passing --base-url http://localhost:80
 uv run python -m simulator run --scenario contradiction --base-url http://localhost:8000
 ```
 
-Both fixtures use seed `20260718`, deterministic occurrence timestamps, deterministic event order, and stable event/trace/span identifiers within a session. Each fixture contains exactly one `test.run.completed` event. The contradiction fixture stores a failed test followed by a `tests_passed` claim but intentionally performs no contradiction analysis.
+Both fixtures use seed `20260718`, deterministic occurrence timestamps, deterministic event order, and stable event/trace/span identifiers within a session. Each fixture contains exactly one `test.run.completed` event. The contradiction fixture stores a failed test followed by a `tests_passed` claim; a review is created only when the Phase 4 review endpoint is invoked.
 
 ## Frontend development
 
@@ -191,7 +198,9 @@ uv run alembic downgrade 0001_phase1_baseline
 uv run alembic upgrade head
 ```
 
-`0001_phase1_baseline` remains empty. `0002_phase2_observability` creates exactly `projects`, `agents`, `sessions`, `traces`, `spans`, `events`, and `artifacts`. It creates no Alert, review, benchmark, metric, or score tables.
+`0001_phase1_baseline` remains empty. `0002_phase2_observability` creates exactly `projects`, `agents`, `sessions`, `traces`, `spans`, `events`, and `artifacts`.
+
+`0003_phase4_review` adds only `review_runs` and `review_findings`, including transactional deduplication and decision constraints. It creates no Alert, benchmark, metric, or score tables.
 
 ## Known limitations
 
@@ -199,7 +208,7 @@ uv run alembic upgrade head
 - No real-time transport; frontend data is refreshed only by navigation or an explicit page retry.
 - No batch ingestion; Phase 2 exposes one-event transactional ingestion only.
 - No artifact blob storage or unrestricted content capture.
-- No Alert detector, review rule, finding decision, benchmark metric, or score.
+- No Alert detector, benchmark metric, score, authentication, or authorization. The decision actor identifier is supplied explicitly and is not an authenticated identity.
 - No real coding-agent integration, Redis, Celery, or OpenTelemetry collector.
 - List pagination is bounded offset pagination; cursor pagination is deferred.
 

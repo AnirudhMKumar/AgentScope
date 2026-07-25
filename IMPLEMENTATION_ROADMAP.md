@@ -16,7 +16,7 @@
 | 1 | Backend and platform foundation | Complete |
 | 2 | Observability ingest and deterministic simulator | Complete |
 | 3 | Frontend session and timeline | Complete |
-| 4 | Trustworthy verification rule | Next |
+| 4 | Trustworthy verification rule | Complete |
 | 5 | Benchmark score | Not started |
 | 6 | MVP integration and hardening | Not started |
 | 7 | First real one-tool agent integration | Post-MVP; not approved |
@@ -170,10 +170,10 @@
 
 **Completion checklist**
 
-- [ ] Positive and negative cases verified.
-- [ ] Evidence and fingerprint inspected.
-- [ ] Human decision flow verified.
-- [ ] Roadmap and phase log updated.
+- [x] Positive and negative cases verified.
+- [x] Evidence and fingerprint inspected.
+- [x] Human decision flow verified.
+- [x] Roadmap and phase log updated.
 
 ## Phase 5 — Benchmark score
 
