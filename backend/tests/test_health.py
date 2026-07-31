@@ -28,8 +28,9 @@ async def test_health_returns_service_liveness(client: AsyncClient) -> None:
     assert response.json() == {"status": "ok", "service": "agentscope-backend"}
 
 
-def test_application_exposes_only_approved_phase_four_routes() -> None:
+def test_application_exposes_only_approved_phase_five_routes() -> None:
     base = "/api/v1/projects/{project_id}/sessions/{session_id}/reviews"
+    benchmark_base = "/api/v1/projects/{project_id}/sessions/{session_id}/benchmark-runs"
     assert collect_route_paths(create_app().routes) == {
         "/health",
         "/ready",
@@ -43,6 +44,8 @@ def test_application_exposes_only_approved_phase_four_routes() -> None:
         "/api/v1/projects/{project_id}/sessions/{session_id}/artifacts",
         "/api/v1/projects/{project_id}/sessions/{session_id}/artifacts/{artifact_id}",
         base,
+        benchmark_base,
+        f"{benchmark_base}/{{run_id}}",
         f"{base}/{{run_id}}",
         f"{base}/{{run_id}}/findings",
         f"{base}/{{run_id}}/findings/{{finding_id}}",
