@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 
+from simulator.client import _project_slug
 from simulator.fixtures import FIXTURE_SEED, build_events
 
 PROJECT_ID = UUID("11111111-1111-4111-8111-111111111111")
@@ -52,3 +53,10 @@ def test_simulator_client_has_no_private_persistence_imports() -> None:
     assert "app.observability" not in source
     assert "sqlalchemy" not in source
     assert "get_db_session" not in source
+
+
+def test_simulator_project_namespace_is_isolated_and_slug_safe() -> None:
+    assert _project_slug(None) == "agentscope-simulator"
+    assert _project_slug("playwright-desktop-1") == ("agentscope-simulator-playwright-desktop-1")
+    with pytest.raises(ValueError):
+        _project_slug("Not Normalized")

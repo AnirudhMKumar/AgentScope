@@ -1,13 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
-test("inspect a deterministic session and its canonical evidence", async ({ page }) => {
+test("inspect a deterministic session and its canonical evidence", async ({ page, seededSessions }) => {
   const errors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   await page.goto("/");
-  const projectLink = page.getByRole("link", { name: "Sessions" }).first();
-  if (await projectLink.isVisible().catch(() => false)) await projectLink.click();
+  const { project_id: projectId, session_id: sessionId } = seededSessions.passing;
+  const projectLink = page.locator(
+    'a[href="/projects/' + projectId + '/sessions"]',
+  ).first();
+  await projectLink.click();
   await expect(page.getByRole("heading", { name: "Sessions" })).toBeVisible();
-  const sessionLink = page.getByRole("link", { name: /deterministic-(passing|contradiction)-fixture/ }).first();
+  const sessionLink = page.locator('a[href="/projects/' + projectId + '/sessions/' + sessionId + '"]:visible').first();
   await expect(sessionLink).toBeVisible();
   await sessionLink.click();
   await expect(page.getByRole("heading", { name: /deterministic-(passing|contradiction)-fixture/ })).toBeVisible();
