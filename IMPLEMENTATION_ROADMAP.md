@@ -17,7 +17,7 @@
 | 2 | Observability ingest and deterministic simulator | Complete |
 | 3 | Frontend session and timeline | Complete |
 | 4 | Trustworthy verification rule | Complete |
-| 5 | Benchmark score | Not started |
+| 5 | Benchmark score | Complete |
 | 6 | MVP integration and hardening | Not started |
 | 7 | First real one-tool agent integration | Post-MVP; not approved |
 
@@ -188,7 +188,7 @@
 - Implement Benchmark, BenchmarkRun, Metric, and Score persistence/services.
 - Seed/version the simulator benchmark definition.
 - Implement `mvp-session-score-v1`: completion 50; the fixture's single required `test.run.completed` event supplies 30 test points when it passes; claim consistency supplies 20 points when no verified `claim-tests-pass-consistency` contradiction finding exists and 0 when it exists.
-- Treat missing required test evidence as zero test points. Defer selection across multiple test suites or scopes until post-MVP.
+- Treat missing required test evidence as zero test points and multiple required test events as an ambiguity conflict. Defer selection across multiple test suites or scopes until post-MVP.
 - Document that claim consistency measures agreement between structured claims and recorded test evidence, not general honesty, truthfulness, safety, or model integrity.
 - Store breakdown, evidence references, configuration, seed, and environment fingerprint.
 - Add a focused read-only score breakdown UI; do not expand the observability or review feature set.
@@ -199,7 +199,7 @@
 
 - Same evidence and formula version always produce the same score.
 - Passing and contradiction fixtures produce their expected component values.
-- Every deterministic MVP benchmark fixture contains exactly one required `test.run.completed` event; missing evidence receives zero test points.
+- Every deterministic MVP benchmark fixture contains exactly one required `test.run.completed` event; missing evidence receives zero test points and multiple events fail closed.
 - Claim consistency is 20 with no verified contradiction finding and 0 when the finding exists.
 - Score is bounded and traceable to evidence; frontend does not recalculate it.
 
@@ -207,10 +207,10 @@
 
 **Completion checklist**
 
-- [ ] Component totals and evidence verified.
-- [ ] Recalculation determinism verified.
-- [ ] No post-MVP metrics added.
-- [ ] Roadmap and phase log updated.
+- [x] Component totals and evidence verified.
+- [x] Recalculation determinism verified.
+- [x] No post-MVP metrics added.
+- [x] Roadmap and phase log updated.
 
 ## Phase 6 — MVP integration and hardening
 
