@@ -96,6 +96,7 @@ API changes require an explicit roadmap and schema update; they must not be made
 - Relational columns store identity, ownership, status, ordering, timestamps, type, and commonly queried aggregates.
 - JSONB stores type-specific event payload and bounded attributes.
 - Foreign keys enforce project/session/agent ownership.
+- ReviewFinding ownership and claim/test evidence references use composite project/session foreign keys, preventing evidence from an unrelated review subject from being persisted.
 - Unique constraints cover `event_id`, session sequence, and rule/formula deduplication keys.
 - Artifacts store metadata and content references in the database; large object storage is post-MVP.
 - All timestamps are UTC; display localization is a frontend concern.

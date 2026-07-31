@@ -88,9 +88,10 @@ One execution of a review rule set or review pipeline over a defined subject.
 
 An evidence-backed review assertion produced by a ReviewRun.
 
-- Fields: `id`, `review_run_id`, `finding_type`, `title`, `message`, `severity`, `confidence`, `status`, `rule_id`, `rule_version`, `evidence_snapshot`, `fingerprint`, `created_at`, `decision`, `decided_by`, `decided_at`, `decision_note`.
+- Fields: `id`, `review_run_id`, `project_id`, `session_id`, `finding_type`, `title`, `message`, `severity`, `confidence`, `status`, `rule_id`, `rule_version`, `evidence_snapshot`, `fingerprint`, `created_at`, `decision`, `decided_by`, `decided_at`, `decision_note`.
 - Relationships: belongs to ReviewRun and cites Events/Artifacts.
 - Invariants: confidence is in `[0,1]` with documented semantics; fingerprint prevents duplicate findings; the decision begins unset and may transition exactly once to `accepted` or `rejected`; that transition records actor, timestamp, and an optional note; an existing decision cannot be overwritten or deleted, and an attempted change returns a conflict. Recording a decision does not change the finding evidence, rule result, or confidence. Multi-decision history and a separate append-only `ReviewDecision` entity are post-MVP.
+- Evidence provenance invariant: a finding's project/session scope must match its ReviewRun and every cited claim/test Event; persistence enforces this invariant with composite foreign keys rather than application validation alone.
 
 ### Benchmark
 

@@ -8,7 +8,6 @@ from uuid import UUID, uuid4
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
-    ForeignKey,
     ForeignKeyConstraint,
     Index,
     Numeric,
@@ -31,6 +30,9 @@ class ReviewRunModel(Base):
             ["sessions.id", "sessions.project_id"],
             name="fk_review_runs_session_project_sessions",
             ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "id", "session_id", "project_id", name="uq_review_runs_id_session_project"
         ),
         UniqueConstraint("session_id", "rule_set_version", name="uq_review_runs_session_rule_set"),
         CheckConstraint(
@@ -57,6 +59,24 @@ class ReviewRunModel(Base):
 class ReviewFindingModel(Base):
     __tablename__ = "review_findings"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["review_run_id", "session_id", "project_id"],
+            ["review_runs.id", "review_runs.session_id", "review_runs.project_id"],
+            name="fk_review_findings_run_session_project_review_runs",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["claim_event_id", "session_id", "project_id"],
+            ["events.id", "events.session_id", "events.project_id"],
+            name="fk_review_findings_claim_session_project_events",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["test_event_id", "session_id", "project_id"],
+            ["events.id", "events.session_id", "events.project_id"],
+            name="fk_review_findings_test_session_project_events",
+            ondelete="RESTRICT",
+        ),
         UniqueConstraint("fingerprint", name="uq_review_findings_fingerprint"),
         CheckConstraint("confidence >= 0 AND confidence <= 1", name="confidence_range"),
         CheckConstraint(
@@ -67,7 +87,9 @@ class ReviewFindingModel(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    review_run_id: Mapped[UUID] = mapped_column(ForeignKey("review_runs.id", ondelete="CASCADE"))
+    review_run_id: Mapped[UUID] = mapped_column()
+    project_id: Mapped[UUID] = mapped_column()
+    session_id: Mapped[UUID] = mapped_column()
     finding_type: Mapped[str] = mapped_column(String(100))
     title: Mapped[str] = mapped_column(String(200))
     message: Mapped[str] = mapped_column(Text)

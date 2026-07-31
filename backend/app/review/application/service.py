@@ -57,6 +57,8 @@ class ReviewService:
                 self.repository.create_finding(
                     {
                         "review_run_id": run.id,
+                        "project_id": project_id,
+                        "session_id": session_id,
                         **FINDING_VALUES,
                         "evidence_snapshot": candidate.evidence_snapshot,
                         "fingerprint": candidate.fingerprint,

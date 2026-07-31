@@ -46,6 +46,14 @@ def test_phase4_migration_upgrades_and_downgrades_review_tables() -> None:
     command.downgrade(config, "0002_phase2_observability")
     command.upgrade(config, "head")
     assert set(inspect(get_engine()).get_table_names()) == PHASE4_TABLES | {"alembic_version"}
+    foreign_keys = {
+        item["name"] for item in inspect(get_engine()).get_foreign_keys("review_findings")
+    }
+    assert {
+        "fk_review_findings_run_session_project_review_runs",
+        "fk_review_findings_claim_session_project_events",
+        "fk_review_findings_test_session_project_events",
+    } <= foreign_keys
     command.downgrade(config, "0002_phase2_observability")
     assert set(inspect(get_engine()).get_table_names()) == PHASE2_TABLES | {"alembic_version"}
     command.upgrade(config, "head")
