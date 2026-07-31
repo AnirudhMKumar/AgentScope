@@ -1,55 +1,14 @@
 """PostgreSQL-backed review API, deduplication, and decision tests."""
 
 import asyncio
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
 
-from simulator.fixtures import FIXTURE_SEED, build_events
+from .helpers import context
 
 pytestmark = pytest.mark.integration
-
-
-async def context(
-    client: AsyncClient, suffix: str, scenario: str = "contradiction"
-) -> tuple[UUID, UUID]:
-    project = (
-        await client.post(
-            "/api/v1/projects",
-            json={"name": "Review", "slug": f"review-{suffix}", "description": "test"},
-        )
-    ).json()
-    project_id = UUID(project["id"])
-    agent = (
-        await client.post(
-            f"/api/v1/projects/{project_id}/agents",
-            json={
-                "name": "Simulator",
-                "kind": "simulated",
-                "adapter_name": "test",
-                "adapter_version": "1",
-                "configuration_snapshot": {},
-            },
-        )
-    ).json()
-    agent_id = UUID(agent["id"])
-    session = (
-        await client.post(
-            f"/api/v1/projects/{project_id}/sessions",
-            json={
-                "agent_id": str(agent_id),
-                "external_session_id": suffix,
-                "task_name": f"deterministic-{scenario}-fixture",
-                "seed": FIXTURE_SEED,
-            },
-        )
-    ).json()
-    session_id = UUID(session["id"])
-    path = f"/api/v1/projects/{project_id}/sessions/{session_id}/events"
-    for item in build_events(scenario, project_id, agent_id, session_id):
-        assert (await client.post(path, json=item)).status_code == 201
-    return project_id, session_id
 
 
 @pytest.mark.anyio

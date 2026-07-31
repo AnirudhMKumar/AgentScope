@@ -1,5 +1,6 @@
 """HTTP-only deterministic simulator runner."""
 
+import re
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -11,8 +12,22 @@ PROJECT_SLUG = "agentscope-simulator"
 AGENT_NAME = "deterministic-simulated-agent"
 
 
+def _project_slug(namespace: str | None) -> str:
+    if namespace is None:
+        return PROJECT_SLUG
+    if len(namespace) > 70 or re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", namespace) is None:
+        raise ValueError("Simulator namespace must be a normalized slug segment.")
+    return f"{PROJECT_SLUG}-{namespace}"
+
+
 class SimulatorClient:
-    def __init__(self, base_url: str, transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        transport: httpx.BaseTransport | None = None,
+        namespace: str | None = None,
+    ) -> None:
+        self.project_slug = _project_slug(namespace)
         self.client = httpx.Client(
             base_url=base_url.rstrip("/"),
             timeout=30,
@@ -29,14 +44,14 @@ class SimulatorClient:
     def ensure_project(self) -> dict[str, Any]:
         projects = self._json(self.client.get("/api/v1/projects"))
         for project in projects:
-            if project["slug"] == PROJECT_SLUG:
+            if project["slug"] == self.project_slug:
                 return project
         return self._json(
             self.client.post(
                 "/api/v1/projects",
                 json={
                     "name": "AgentScope Deterministic Simulator",
-                    "slug": PROJECT_SLUG,
+                    "slug": self.project_slug,
                     "description": "Safe deterministic Phase 2 simulator fixtures.",
                 },
             )

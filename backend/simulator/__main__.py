@@ -14,9 +14,10 @@ def main() -> None:
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument("--scenario", choices=("passing", "contradiction"), required=True)
     run_parser.add_argument("--base-url", default="http://localhost:8000")
+    run_parser.add_argument("--namespace")
     args = parser.parse_args()
 
-    client = SimulatorClient(args.base_url)
+    client = SimulatorClient(args.base_url, namespace=args.namespace)
     try:
         summary = client.run(cast(Scenario, args.scenario))
     finally:

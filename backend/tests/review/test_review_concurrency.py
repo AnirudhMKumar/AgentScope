@@ -7,7 +7,8 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.db.session import get_engine
-from tests.review.test_review_api import context
+
+from .helpers import context
 
 pytestmark = pytest.mark.integration
 

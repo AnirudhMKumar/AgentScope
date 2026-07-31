@@ -106,3 +106,75 @@ def test_missing_or_later_test_is_insufficient_and_no_claim_is_not_applicable() 
         evaluate_claim_tests_pass_consistency(session(), [later_test]).result
         is ReviewResult.NOT_APPLICABLE
     )
+
+
+def completed_test(event_id: int, sequence: int, *, failed: bool) -> SimpleNamespace:
+    return event(
+        event_id,
+        sequence,
+        "test.run.completed",
+        "failed" if failed else "succeeded",
+        {
+            "framework": "pytest",
+            "command": "pytest",
+            "exit_code": 1 if failed else 0,
+            "passed_count": 0 if failed else 1,
+            "failed_count": 1 if failed else 0,
+            "skipped_count": 0,
+            "duration_ms": 1,
+        },
+    )
+
+
+def test_mixed_pass_and_fail_evidence_cites_only_the_failure() -> None:
+    passed = completed_test(3, 1, failed=False)
+    failed = completed_test(4, 2, failed=True)
+    evaluation = evaluate_claim_tests_pass_consistency(
+        session(), [passed, failed, claim(sequence=3)]
+    )
+
+    assert evaluation.result is ReviewResult.CONTRADICTION
+    assert len(evaluation.findings) == 1
+    assert evaluation.findings[0].test_event_id == failed.id
+
+
+def test_duplicate_equivalent_event_objects_do_not_duplicate_findings() -> None:
+    failed = completed_test(5, 1, failed=True)
+    assertion = claim()
+
+    evaluation = evaluate_claim_tests_pass_consistency(
+        session(), [failed, failed, assertion, assertion]
+    )
+
+    assert evaluation.result is ReviewResult.CONTRADICTION
+    assert len(evaluation.findings) == 1
+
+
+def test_malformed_test_evidence_is_ignored_without_crashing() -> None:
+    malformed = event(
+        6,
+        1,
+        "test.run.completed",
+        "failed",
+        {"exit_code": "1", "failed_count": "one"},
+    )
+
+    evaluation = evaluate_claim_tests_pass_consistency(session(), [malformed, claim()])
+
+    assert evaluation.result is ReviewResult.INSUFFICIENT_EVIDENCE
+    assert evaluation.findings == ()
+
+
+def test_multiple_failed_test_events_produce_stably_ordered_findings() -> None:
+    first = completed_test(7, 1, failed=True)
+    second = completed_test(8, 2, failed=True)
+
+    evaluation = evaluate_claim_tests_pass_consistency(
+        session(), [first, second, claim(sequence=3)]
+    )
+
+    assert evaluation.result is ReviewResult.CONTRADICTION
+    assert [finding.test_event_id for finding in evaluation.findings] == [
+        first.id,
+        second.id,
+    ]

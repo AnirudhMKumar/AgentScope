@@ -24,8 +24,28 @@ class RuleEvaluation:
     findings: tuple[FindingCandidate, ...]
 
 
+def _payload(event: Any) -> dict[str, Any] | None:
+    return event.payload if isinstance(getattr(event, "payload", None), dict) else None
+
+
+def _valid_test(event: Any) -> bool:
+    payload = _payload(event)
+    if payload is None:
+        return False
+    exit_code = payload.get("exit_code")
+    failed_count = payload.get("failed_count")
+    return (
+        isinstance(exit_code, int)
+        and not isinstance(exit_code, bool)
+        and isinstance(failed_count, int)
+        and not isinstance(failed_count, bool)
+        and failed_count >= 0
+    )
+
+
 def _failed(test: Any) -> bool:
-    payload = test.payload
+    payload = _payload(test)
+    assert payload is not None
     return test.status == "failed" or payload["exit_code"] != 0 or payload["failed_count"] > 0
 
 
@@ -48,14 +68,20 @@ def _fingerprint(session_id: UUID, claim_id: UUID, test_id: UUID) -> str:
 
 
 def evaluate_claim_tests_pass_consistency(session: Any, events: list[Any]) -> RuleEvaluation:
+    unique_events = list({event.id: event for event in events}.values())
     claims = [
         event
-        for event in events
-        if event.event_type == "agent.claim" and event.payload.get("claim_type") == "tests_passed"
+        for event in unique_events
+        if event.event_type == "agent.claim"
+        and (_payload(event) or {}).get("claim_type") == "tests_passed"
     ]
     if not claims:
         return RuleEvaluation(ReviewResult.NOT_APPLICABLE, ())
-    tests = [event for event in events if event.event_type == "test.run.completed"]
+    tests = [
+        event
+        for event in unique_events
+        if event.event_type == "test.run.completed" and _valid_test(event)
+    ]
     had_qualifying_test = False
     candidates: list[FindingCandidate] = []
     for claim in claims:

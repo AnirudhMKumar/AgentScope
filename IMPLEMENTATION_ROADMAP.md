@@ -153,6 +153,7 @@
 
 - Implement ReviewRun and ReviewFinding persistence and application services.
 - Implement `claim-tests-pass-consistency` version `1.0.0` exactly as specified.
+- Enforce at the database level that each finding, its ReviewRun, and its cited claim/test Events share one project/session scope.
 - Add deduplication, evidence snapshots, read APIs, and the one-time accepted/rejected decision transition with actor, timestamp, and optional note.
 - Add the minimum UI needed to display the finding/evidence and record a decision; do not add analytics.
 
@@ -161,18 +162,21 @@
 **Acceptance criteria**
 
 - Contradiction fixture creates exactly one high-severity, confidence-1.0 finding citing the correct claim and the fixture's single required failed-test event.
+- Composite persistence constraints reject cross-session or cross-project evidence references and preserve the database unchanged after rollback.
 - Passing, missing-test, and claim-before-test cases do not create the contradiction.
 - Re-running the rule does not duplicate the finding.
 - A decision begins unset, transitions once to `accepted` or `rejected`, and cannot be overwritten or deleted; attempts to change it return conflict.
 - Recording a decision leaves finding evidence, rule result, and confidence unchanged. Multi-decision history and a separate `ReviewDecision` entity are post-MVP.
 
-**Testing requirements:** rule table tests, service/repository integration tests, API authorization placeholder policy test as applicable, decision audit tests including second-write conflict, and UI component/browser flow test.
+**Testing requirements:** rule table tests including mixed, duplicate, malformed, and multiple evidence; service/repository integration tests including database-level evidence provenance and rollback; API pagination/nested-isolation tests; decision audit tests including second-write conflict; frontend pagination/malformed-page tests; and isolated parallel UI/browser flows with locked-decision refresh coverage.
 
 **Completion checklist**
 
 - [x] Positive and negative cases verified.
 - [x] Evidence and fingerprint inspected.
 - [x] Human decision flow verified.
+- [x] Database-level finding/evidence project-session integrity verified.
+- [x] Parallel desktop/mobile browser fixtures verified without ambient data.
 - [x] Roadmap and phase log updated.
 
 ## Phase 5 — Benchmark score
