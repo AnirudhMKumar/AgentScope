@@ -27,7 +27,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["app*", "simulator*"]
+include = ["app*", "simulator*", "mvp_verify*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

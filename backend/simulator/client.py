@@ -1,6 +1,7 @@
 """HTTP-only deterministic simulator runner."""
 
 import re
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -42,10 +43,17 @@ class SimulatorClient:
         return response.json()
 
     def ensure_project(self) -> dict[str, Any]:
-        projects = self._json(self.client.get("/api/v1/projects"))
-        for project in projects:
-            if project["slug"] == self.project_slug:
-                return project
+        offset = 0
+        while True:
+            projects = self._json(
+                self.client.get("/api/v1/projects", params={"limit": 100, "offset": offset})
+            )
+            for project in projects:
+                if project["slug"] == self.project_slug:
+                    return project
+            if len(projects) < 100:
+                break
+            offset += len(projects)
         return self._json(
             self.client.post(
                 "/api/v1/projects",
@@ -98,8 +106,13 @@ class SimulatorClient:
         session_id = UUID(session["id"])
         events = build_events(scenario, project_id, agent_id, session_id)
         event_path = f"/api/v1/projects/{project_id}/sessions/{session_id}/events"
+        event_request_durations_ms: list[float] = []
+        ingest_started = perf_counter()
         for event in events:
+            request_started = perf_counter()
             self._json(self.client.post(event_path, json=event))
+            event_request_durations_ms.append((perf_counter() - request_started) * 1000)
+        ingest_duration_ms = (perf_counter() - ingest_started) * 1000
         completed = self._json(
             self.client.get(f"/api/v1/projects/{project_id}/sessions/{session_id}")
         )
@@ -111,4 +124,8 @@ class SimulatorClient:
             "session_id": str(session_id),
             "status": completed["status"],
             "event_count": len(timeline),
+            "ingest_duration_ms": round(ingest_duration_ms, 3),
+            "event_request_durations_ms": [
+                round(duration, 3) for duration in event_request_durations_ms
+            ],
         }
