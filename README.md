@@ -10,9 +10,9 @@ AgentScope is a final-year engineering project for observing, verifying, and eva
 
 ## Current status
 
-Phase 4, trustworthy review and human verification, is complete. Completed sessions can now be evaluated by the deterministic `claim-tests-pass-consistency` rule, inspected through immutable evidence snapshots, and resolved with one final human decision.
+Phase 5, deterministic benchmark scoring, is complete. A terminal simulator session with a completed Phase 4 review can be evaluated once with the versioned `mvp-session-score-v1` formula, and the stored score, component evidence, safe configuration snapshot, and environment fingerprint can be inspected in the UI.
 
-Phase 5 benchmarking has not started. No Alert persistence, benchmark behavior, scoring, WebSockets, Redis, Celery, authentication, authorization, or real agent integration exists.
+Phase 6 integration and hardening has not started. No Alert persistence, ranking, leaderboard, comparative evaluation, WebSockets, Redis, Celery, authentication, authorization, or real agent integration exists.
 
 ## Architecture
 
@@ -93,6 +93,10 @@ GET  /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}
 GET  /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}/findings
 GET  /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}/findings/{finding_id}
 POST /api/v1/projects/{project_id}/sessions/{session_id}/reviews/{run_id}/findings/{finding_id}/decision
+
+POST /api/v1/projects/{project_id}/sessions/{session_id}/benchmark-runs
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/benchmark-runs
+GET  /api/v1/projects/{project_id}/sessions/{session_id}/benchmark-runs/{run_id}
 ```
 
 List routes accept bounded `limit` and `offset` query parameters. The default limit is 50 and the maximum is 100. Artifact metadata is created only by a validated `artifact.created` event; there is no unrestricted artifact write route.
@@ -149,6 +153,20 @@ uv run python -m simulator run --scenario contradiction --base-url http://localh
 
 Both fixtures use seed `20260718`, deterministic occurrence timestamps, deterministic event order, and stable event/trace/span identifiers within a session. Each fixture contains exactly one `test.run.completed` event. The contradiction fixture stores a failed test followed by a `tests_passed` claim; a review is created only when the Phase 4 review endpoint is invoked.
 
+## Deterministic benchmark score
+
+The explicit benchmark action is available only after the session is terminal and its Phase 4 deterministic review is complete. The backend is authoritative: it selects stored evidence, computes the score, and persists exactly one idempotent run for benchmark definition `deterministic-simulator-session` version `1.0.0`.
+
+`mvp-session-score-v1` has three fixed binary components:
+
+- completion: 50 points when the stored session status is `succeeded`;
+- required test result: 30 points when the fixture's single required `test.run.completed` event has `status=succeeded`, `exit_code=0`, and `failed_count=0`; missing evidence earns zero and multiple test events fail closed with a conflict;
+- claim consistency: 20 points when the completed `claim-tests-pass-consistency` review contains no contradiction finding, otherwise zero.
+
+Claim consistency measures agreement between structured claims and recorded test evidence. It does not measure general honesty, truthfulness, safety, or model integrity. Human acceptance or rejection of a review finding never changes the automated score.
+
+Every completed run stores the three ordered metrics, a bounded score, evidence snapshots, the simulator seed, a safe version-only configuration snapshot, and its canonical SHA-256 environment fingerprint. Repeating the same evaluation returns the existing result; the frontend renders stored values and never recalculates them.
+
 ## Frontend development
 
 The frontend uses fresh server-side reads through `AGENTSCOPE_API_BASE_URL`; it does not expose the backend URL through `NEXT_PUBLIC_*` or query PostgreSQL directly.
@@ -200,7 +218,9 @@ uv run alembic upgrade head
 
 `0001_phase1_baseline` remains empty. `0002_phase2_observability` creates exactly `projects`, `agents`, `sessions`, `traces`, `spans`, `events`, and `artifacts`.
 
-`0003_phase4_review` adds only `review_runs` and `review_findings`, including transactional deduplication and decision constraints. It creates no Alert, benchmark, metric, or score tables.
+`0003_phase4_review` adds only `review_runs` and `review_findings`, including transactional deduplication and decision constraints. `0004_phase4_evidence_integrity` enforces same-session review evidence provenance.
+
+`0005_phase5_benchmark_score` adds `benchmarks`, `benchmark_runs`, `metrics`, and `scores`, with composite ownership foreign keys, formula/component constraints, one-run uniqueness, and used-definition immutability. It creates no Alert or post-MVP evaluation tables.
 
 ## Known limitations
 
@@ -208,7 +228,7 @@ uv run alembic upgrade head
 - No real-time transport; frontend data is refreshed only by navigation or an explicit page retry.
 - No batch ingestion; Phase 2 exposes one-event transactional ingestion only.
 - No artifact blob storage or unrestricted content capture.
-- No Alert detector, benchmark metric, score, authentication, or authorization. The decision actor identifier is supplied explicitly and is not an authenticated identity.
+- No Alert detector, comparative benchmark analysis, ranking, leaderboard, authentication, or authorization. The decision actor identifier is supplied explicitly and is not an authenticated identity.
 - No real coding-agent integration, Redis, Celery, or OpenTelemetry collector.
 - List pagination is bounded offset pagination; cursor pagination is deferred.
 

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { z } from "zod";
+import { benchmarkRunSchema, benchmarkRunSummarySchema } from "./benchmark-contracts";
 import { agentSchema, apiErrorEnvelopeSchema, artifactSchema, eventSchema, projectSchema, sessionSchema } from "./contracts";
 import { reviewFindingSchema, reviewRunSchema, reviewRunSummarySchema } from "./review-contracts";
 
@@ -61,4 +62,7 @@ export const api = {
   startReview: (projectId: string, sessionId: string) => request(`/api/v1/projects/${projectId}/sessions/${sessionId}/reviews`, reviewRunSchema, "start review", { method: "POST" }),
   review: (projectId: string, sessionId: string, runId: string) => request(`/api/v1/projects/${projectId}/sessions/${sessionId}/reviews/${runId}`, reviewRunSchema, "review"),
   decideFinding: (projectId: string, sessionId: string, runId: string, findingId: string, body: { decision: "accepted" | "rejected"; decided_by: string; note: string | null }) => request(`/api/v1/projects/${projectId}/sessions/${sessionId}/reviews/${runId}/findings/${findingId}/decision`, reviewFindingSchema, "review decision", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  benchmarkRuns: (projectId: string, sessionId: string) => requestPaginatedCollection(`/api/v1/projects/${projectId}/sessions/${sessionId}/benchmark-runs`, benchmarkRunSummarySchema.array().max(PAGE_SIZE), "benchmark runs"),
+  startBenchmark: (projectId: string, sessionId: string) => request(`/api/v1/projects/${projectId}/sessions/${sessionId}/benchmark-runs`, benchmarkRunSchema, "start benchmark", { method: "POST" }),
+  benchmark: (projectId: string, sessionId: string, runId: string) => request(`/api/v1/projects/${projectId}/sessions/${sessionId}/benchmark-runs/${runId}`, benchmarkRunSchema, "benchmark run"),
 };
