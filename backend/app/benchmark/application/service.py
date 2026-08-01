@@ -1,11 +1,15 @@
 """Transactional deterministic benchmark evaluation service."""
 
-import hashlib
-import json
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from pydantic import ValidationError
+
+from app.benchmark.application.fingerprint import (
+    build_environment_snapshot,
+    canonical_fingerprint,
+)
 from app.benchmark.application.formula import calculate_mvp_session_score
 from app.benchmark.application.ports import BenchmarkRepositoryPort
 from app.benchmark.contracts import (
@@ -28,6 +32,7 @@ from app.benchmark.domain.constants import (
 )
 from app.benchmark.domain.enums import BenchmarkRunStatus, MetricDirection
 from app.core.errors import AppError
+from app.observability.contracts.events import TestRunCompletedPayload
 from app.review.domain.constants import RULE_ID, RULE_SET_VERSION, RULE_VERSION
 from app.review.domain.enums import ReviewRunStatus
 
@@ -40,13 +45,6 @@ def _error(status: int, code: str, message: str) -> AppError:
 
 def _iso(value: datetime | None) -> str | None:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z") if value else None
-
-
-def _canonical_hash(value: dict[str, Any]) -> str:
-    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
-        "utf-8"
-    )
-    return hashlib.sha256(encoded).hexdigest()
 
 
 class BenchmarkService:
@@ -93,7 +91,10 @@ class BenchmarkService:
                 "The MVP benchmark requires at most one test.run.completed event.",
             )
         test_event = test_events[0] if test_events else None
-        required_test_passed = test_event is not None and self._test_passed(test_event)
+        test_payload = self._validated_test_payload(test_event) if test_event is not None else None
+        required_test_passed = test_event is not None and self._test_passed(
+            test_event.status, test_payload
+        )
         contradiction = self.repository.get_contradiction_finding(review.id, RULE_ID, RULE_VERSION)
         result = calculate_mvp_session_score(
             session_succeeded=session.status == "succeeded",
@@ -105,9 +106,9 @@ class BenchmarkService:
         if agent is None:
             raise _error(409, "benchmark_agent_missing", "Session agent evidence is unavailable.")
         configuration = self._configuration_snapshot(session, agent)
-        fingerprint = _canonical_hash(configuration)
+        fingerprint = canonical_fingerprint(configuration)
         completion_evidence = self._completion_evidence(session)
-        test_evidence = self._test_evidence(project_id, session_id, test_event)
+        test_evidence = self._test_evidence(project_id, session_id, test_event, test_payload)
         consistency_evidence = self._consistency_evidence(review, contradiction)
         evidence_by_key = {
             "completion": completion_evidence,
@@ -230,11 +231,29 @@ class BenchmarkService:
         return session
 
     @staticmethod
-    def _test_passed(event: Any) -> bool:
+    def _validated_test_payload(event: Any) -> TestRunCompletedPayload:
+        if event.status not in {"succeeded", "failed"}:
+            raise _error(
+                409,
+                "benchmark_test_evidence_malformed",
+                "The stored required test evidence is malformed.",
+            )
+        try:
+            return TestRunCompletedPayload.model_validate(event.payload)
+        except ValidationError as error:
+            raise _error(
+                409,
+                "benchmark_test_evidence_malformed",
+                "The stored required test evidence is malformed.",
+            ) from error
+
+    @staticmethod
+    def _test_passed(status: str, payload: TestRunCompletedPayload | None) -> bool:
         return (
-            event.status == "succeeded"
-            and event.payload.get("exit_code") == 0
-            and event.payload.get("failed_count") == 0
+            status == "succeeded"
+            and payload is not None
+            and payload.exit_code == 0
+            and payload.failed_count == 0
         )
 
     @staticmethod
@@ -249,7 +268,12 @@ class BenchmarkService:
         }
 
     @staticmethod
-    def _test_evidence(project_id: UUID, session_id: UUID, event: Any | None) -> dict[str, Any]:
+    def _test_evidence(
+        project_id: UUID,
+        session_id: UUID,
+        event: Any | None,
+        payload: TestRunCompletedPayload | None,
+    ) -> dict[str, Any]:
         if event is None:
             return {
                 "kind": "missing_required_event",
@@ -258,7 +282,8 @@ class BenchmarkService:
                 "event_type": REQUIRED_EVENT_TYPE,
                 "event_id": None,
             }
-        payload = event.payload
+        if payload is None:
+            raise AssertionError("validated test evidence payload is required")
         return {
             "kind": "event",
             "event_id": str(event.id),
@@ -271,7 +296,7 @@ class BenchmarkService:
             "event_type": event.event_type,
             "status": event.status,
             "result": {
-                key: payload.get(key)
+                key: getattr(payload, key)
                 for key in (
                     "framework",
                     "command",
@@ -302,20 +327,18 @@ class BenchmarkService:
 
     @staticmethod
     def _configuration_snapshot(session: Any, agent: Any) -> dict[str, Any]:
-        return {
-            "benchmark_name": BENCHMARK_NAME,
-            "benchmark_version": BENCHMARK_VERSION,
-            "formula_version": FORMULA_VERSION,
-            "event_schema_version": EVENT_SCHEMA_VERSION,
-            "evaluator_version": EVALUATOR_VERSION,
-            "simulator_seed": session.seed,
-            "agent_adapter_name": agent.adapter_name,
-            "agent_adapter_version": agent.adapter_version,
-            "required_event_types": [REQUIRED_EVENT_TYPE],
-            "metric_calculation_versions": {
-                definition["key"]: EVALUATOR_VERSION for definition in COMPONENT_DEFINITIONS
-            },
-        }
+        return build_environment_snapshot(
+            benchmark_name=BENCHMARK_NAME,
+            benchmark_version=BENCHMARK_VERSION,
+            formula_version=FORMULA_VERSION,
+            event_schema_version=EVENT_SCHEMA_VERSION,
+            evaluator_version=EVALUATOR_VERSION,
+            simulator_seed=session.seed,
+            agent_adapter_name=agent.adapter_name,
+            agent_adapter_version=agent.adapter_version,
+            required_event_types=[REQUIRED_EVENT_TYPE],
+            metric_keys=[definition["key"] for definition in COMPONENT_DEFINITIONS],
+        )
 
     @staticmethod
     def _benchmark_identity(benchmark: Any) -> BenchmarkIdentity:
