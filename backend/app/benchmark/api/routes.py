@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from app.benchmark.api.dependencies import get_benchmark_service
 from app.benchmark.application.service import BenchmarkService
 from app.benchmark.contracts import BenchmarkRunRead, BenchmarkRunSummary
+from app.core.logging import log_event
 from app.observability.domain.constants import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 
 router = APIRouter(prefix="/api/v1")
@@ -23,6 +24,13 @@ def start_benchmark(
 ) -> BenchmarkRunRead:
     run, created = service.start_benchmark(project_id, session_id)
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    log_event(
+        "benchmark_completed",
+        project_id=str(project_id),
+        session_id=str(session_id),
+        run_id=str(run.id),
+        outcome=f"score_{run.total_value}",
+    )
     return run
 
 

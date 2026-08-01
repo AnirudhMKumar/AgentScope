@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.core.logging import log_event
 from app.observability.domain.constants import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from app.review.api.dependencies import get_review_service
 from app.review.application.service import ReviewService
@@ -28,6 +29,13 @@ def start_review(
 ) -> ReviewRunRead:
     run, created = service.start_review(project_id, session_id)
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    log_event(
+        "review_completed",
+        project_id=str(project_id),
+        session_id=str(session_id),
+        run_id=str(run.id),
+        outcome=str(run.result),
+    )
     return run
 
 
