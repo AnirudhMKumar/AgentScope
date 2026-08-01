@@ -63,18 +63,21 @@ describe("benchmark API client", () => {
     });
   });
 
-  it("parses start and detail responses without recalculating", async () => {
-    vi.stubEnv("AGENTSCOPE_API_BASE_URL", "http://backend.test");
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      void input;
-      void init;
-      return response(benchmarkRun);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(api.startBenchmark(PROJECT_ID, SESSION_ID)).resolves.toEqual(benchmarkRun);
-    await expect(api.benchmark(PROJECT_ID, SESSION_ID, BENCHMARK_RUN_ID)).resolves.toEqual(
-      benchmarkRun,
-    );
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" });
-  });
+  it.each([201, 200])(
+    "treats HTTP %s benchmark results as stored success without recalculating",
+    async (status) => {
+      vi.stubEnv("AGENTSCOPE_API_BASE_URL", "http://backend.test");
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        void input;
+        void init;
+        return response(benchmarkRun, status);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(api.startBenchmark(PROJECT_ID, SESSION_ID)).resolves.toEqual(benchmarkRun);
+      await expect(api.benchmark(PROJECT_ID, SESSION_ID, BENCHMARK_RUN_ID)).resolves.toEqual(
+        benchmarkRun,
+      );
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" });
+    },
+  );
 });

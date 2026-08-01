@@ -1,6 +1,13 @@
+"use client";
+
 import { Gauge } from "lucide-react";
 import Link from "next/link";
-import { startBenchmarkAction } from "@/app/projects/[projectId]/sessions/[sessionId]/benchmarks/actions";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect } from "react";
+import {
+  startBenchmarkAction,
+  type StartBenchmarkActionResult,
+} from "@/app/projects/[projectId]/sessions/[sessionId]/benchmarks/actions";
 import type { BenchmarkRunSummary } from "@/lib/api/benchmark-contracts";
 import styles from "./benchmarks.module.css";
 
@@ -17,8 +24,22 @@ export function BenchmarkPanel({
   reviewReady: boolean;
   runs: BenchmarkRunSummary[];
 }) {
+  const router = useRouter();
+  const [actionResult, formAction, pending] = useActionState<
+    StartBenchmarkActionResult | null,
+    FormData
+  >(startBenchmarkAction, null);
   const terminal = ["succeeded", "failed", "cancelled"].includes(sessionStatus);
   const eligible = terminal && reviewReady;
+
+  useEffect(() => {
+    if (actionResult?.ok) {
+      router.push(
+        `/projects/${projectId}/sessions/${sessionId}/benchmarks/${actionResult.runId}`,
+      );
+    }
+  }, [actionResult, projectId, router, sessionId]);
+
   return (
     <section aria-labelledby="benchmarks-heading" className={styles.section}>
       <div className="section-heading">
@@ -54,12 +75,25 @@ export function BenchmarkPanel({
                 : "This eligible session has not been evaluated."}
           </p>
         )}
-        <form action={startBenchmarkAction}>
+        <form action={formAction}>
           <input type="hidden" name="projectId" value={projectId} />
           <input type="hidden" name="sessionId" value={sessionId} />
-          <button className="button primary" type="submit" disabled={!eligible}>
-            {runs.length ? "Open benchmark score" : "Run benchmark evaluation"}
+          <button className="button primary" type="submit" disabled={!eligible || pending}>
+            {pending
+              ? "Evaluating benchmark…"
+              : runs.length
+                ? "Open benchmark score"
+                : "Run benchmark evaluation"}
           </button>
+          {actionResult && !actionResult.ok ? (
+            <p
+              className={styles.actionError}
+              data-error-code={actionResult.code}
+              role="alert"
+            >
+              {actionResult.message}
+            </p>
+          ) : null}
         </form>
       </div>
     </section>

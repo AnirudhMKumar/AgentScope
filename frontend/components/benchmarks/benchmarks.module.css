@@ -2,6 +2,7 @@
 .panel, .scoreHero, .metric, .provenance { background: white; border: 1px solid var(--border); border-radius: 8px; }
 .panel { padding: 16px; }
 .empty { color: var(--muted); margin: 0 0 14px; }
+.actionError { color: #9f2d24; font-size: 13px; margin: 12px 0 0; }
 .runList { list-style: none; padding: 0; margin: -16px -16px 16px; }
 .runList li { border-bottom: 1px solid var(--border); }
 .runList a { display: flex; gap: 12px; align-items: center; padding: 15px 16px; }
