@@ -232,3 +232,13 @@ This file is append-only for phase history. Correct mistakes with a new entry ra
 - **Final clean verifier:** `agentscope-phase6-verify-6aef2b2d30` completed with migration `0005_phase5_benchmark_score`, healthy services, passing score **100**, contradiction score **50**, PostgreSQL/backend/frontend recovery, request-limit checks, browser verification, and 10-session / 120-event repeatability. Dedicated resources were removed afterward.
 - **Evidence source of truth:** `docs/evidence/phase6-mvp-evaluation.json` was regenerated from that successful run at `2026-08-11T14:37:54.161865+00:00` against source commit `8a2865e83496ac208fac8cf933418688777a036c`. It has 120 sanitized samples: minimum **12.594 ms**, median **35.739 ms**, nearest-rank p95 **68.373 ms**, maximum **1453.540 ms**; structural and privacy validation passed. These are local observations, not an SLA.
 - **Remaining work:** focused independent remediation re-audit and human review; do not open a PR, merge, or start Phase 7.
+
+---
+
+## 2026-08-11 - Phase 6 - Cross-platform frontend CI correction
+
+- **First remote CI execution:** GitHub Actions run `31510219401` passed the backend job and failed the frontend job at `pnpm test`; the full-stack job was still incomplete at diagnosis.
+- **Root cause:** Bash expanded the redundant unquoted `tests/e2e/**` CLI argument into Playwright files. Vitest then treated those paths as positional filters while `frontend/vitest.config.ts` already excluded `tests/e2e/**`, producing `No test files found`.
+- **Correction:** simplified `frontend/package.json` from `vitest run --exclude tests/e2e/**` to `vitest run`. `vitest.config.ts` remains the single authoritative E2E exclusion source; Playwright command and test discovery rules are unchanged.
+- **Verification:** local frontend lint and typecheck passed; Vitest passed **43** tests across 9 files; production build passed; Playwright passed **12** tests. Remote CI must be re-run after the focused commit is pushed.
+- **Scope boundary:** no dependency, lockfile, migration, product feature, Phase 7 work, or test-assertion weakening is included.
