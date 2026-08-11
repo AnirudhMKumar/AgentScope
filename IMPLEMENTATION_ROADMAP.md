@@ -215,13 +215,15 @@
 ## Phase 6 — MVP integration and hardening
 
 **Objective:** verify the complete vertical slice and prepare a reproducible academic demonstration without adding new product features.
+**Status:** implementation and local verification complete; pending independent audit and team review.
+
 
 **Tasks**
 
 - Add one end-to-end test from simulator session creation through UI-visible timeline, finding, and score.
 - Validate clean setup/migration, failure recovery, request limits, structured logging, and documentation.
 - Measure basic ingest latency and deterministic repeatability; record limitations.
-- Produce a demo script and MVP evaluation report outline.
+- Produce a complete demo runbook and measured MVP evaluation report.
 
 **Expected files:** end-to-end tests, CI/check configuration, demo/runbook documentation, and evaluation notes; only defect fixes in existing modules.
 
@@ -236,10 +238,10 @@
 
 **Completion checklist**
 
-- [ ] All phase checks pass from a clean environment.
+- [x] All phase checks pass from a clean environment.
 - [ ] Demo and limitations reviewed by the team.
-- [ ] MVP acceptance criteria in `MVP_SCOPE.md` satisfied.
-- [ ] Roadmap and phase log updated.
+- [x] MVP acceptance criteria in `MVP_SCOPE.md` satisfied by local verification.
+- [x] Roadmap and phase log updated.
 
 ## Phase 7 — First real one-tool agent integration (post-MVP)
 

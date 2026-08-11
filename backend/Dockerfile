@@ -13,6 +13,7 @@ COPY app ./app
 COPY simulator ./simulator
 COPY alembic.ini ./
 COPY alembic ./alembic
+COPY mvp_verify ./mvp_verify
 
 RUN pip install --upgrade pip && pip install .
 

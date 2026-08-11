@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.core.logging import log_event
 from app.observability.api.dependencies import get_observability_service
 from app.observability.application.service import ObservabilityService
 from app.observability.contracts.events import EventCreate, EventRead
@@ -106,6 +107,12 @@ def ingest_event(
 ) -> EventRead:
     event, created = service.ingest_event(project_id, session_id, request)
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    log_event(
+        "event_ingested",
+        project_id=str(project_id),
+        session_id=str(session_id),
+        outcome="created" if created else "idempotent_replay",
+    )
     return event
 
 

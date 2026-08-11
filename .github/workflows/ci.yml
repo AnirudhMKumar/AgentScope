@@ -1,0 +1,124 @@
+name: MVP checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: agentscope
+          POSTGRES_PASSWORD: agentscope-ci
+          POSTGRES_DB: agentscope
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agentscope -d agentscope"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+psycopg://agentscope:agentscope-ci@localhost:5432/agentscope
+      POSTGRES_USER: agentscope
+      POSTGRES_PASSWORD: agentscope-ci
+      POSTGRES_DB: agentscope
+      POSTGRES_PORT: "5432"
+      POSTGRES_HOST: localhost
+      SECRET_KEY: agentscope-ci-secret-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.7.12"
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --extra dev --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+      - run: uv run python -m pytest --collect-only -q
+      - run: uv run alembic downgrade base
+      - run: uv run alembic upgrade head
+      - run: uv run alembic current
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  full-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.7.12"
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: uv sync --extra dev --locked
+        working-directory: backend
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Clean MVP verification
+        run: |
+          mkdir -p phase6-artifacts/diagnostics
+          uv run python -m mvp_verify clean \
+            --project-name "agentscope-phase6-ci-${{ github.run_id }}-${{ github.run_attempt }}" \
+            --diagnostics-dir ../phase6-artifacts/diagnostics \
+            --output ../phase6-artifacts/clean.json \
+            --evidence-output ../phase6-artifacts/evaluation.json
+        working-directory: backend
+      - name: Upload safe verification artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase6-verification
+          path: |
+            phase6-artifacts
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7

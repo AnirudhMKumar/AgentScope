@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint app components lib tests --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude tests/e2e/**",
+    "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },

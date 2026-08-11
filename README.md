@@ -10,9 +10,9 @@ AgentScope is a final-year engineering project for observing, verifying, and eva
 
 ## Current status
 
-Phase 5, deterministic benchmark scoring, is complete. A terminal simulator session with a completed Phase 4 review can be evaluated once with the versioned `mvp-session-score-v1` formula, and the stored score, component evidence, safe configuration snapshot, and environment fingerprint can be inspected in the UI.
+Phase 6 implementation and local verification are complete, pending independent audit and team review. A clean isolated environment verifies the full simulator-to-timeline-to-review-to-decision-to-score flow, ten deterministic repeatability sessions, service recovery, request boundaries, safe structured logs, and desktop/mobile UI behavior.
 
-Phase 6 integration and hardening has not started. No Alert persistence, ranking, leaderboard, comparative evaluation, WebSockets, Redis, Celery, authentication, authorization, or real agent integration exists.
+No Alert persistence, ranking, leaderboard, comparative evaluation, WebSockets, Redis, Celery, authentication, authorization, production deployment, or real agent integration exists. Remote GitHub Actions execution remains to be confirmed after a pull request is opened.
 
 ## Architecture
 
@@ -56,6 +56,17 @@ Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22+, pnpm 
    ```
 
 FastAPI OpenAPI, Swagger, and Redoc remain disabled.
+
+## Phase 6 verification artifacts
+
+Run a clean isolated verification with generated verifier ownership and a sanitized, reproducible latency artifact:
+
+```powershell
+Set-Location backend
+uv run python -m mvp_verify clean --evidence-output ../docs/evidence/phase6-mvp-evaluation.json
+```
+
+Each default run generates a unique `agentscope-phase6-verify-...` Compose project; `--project-name` is optional and is accepted only for that safe prefix. Independent project names, network/volume labels, runtime credentials, and selected ports keep concurrent verifier runs isolated. Diagnostics are written only after failures, to a temporary directory unless `--diagnostics-dir` is supplied; they are redacted, capped at 64 KiB, and never become a repository-root log. A primary verification error remains primary if diagnostics or cleanup also fail.
 
 ## Public API
 
@@ -167,6 +178,30 @@ Claim consistency measures agreement between structured claims and recorded test
 
 Every completed run stores the three ordered metrics, a bounded score, evidence snapshots, the simulator seed, a safe version-only configuration snapshot, and its canonical SHA-256 environment fingerprint. Repeating the same evaluation returns the existing result; the frontend renders stored values and never recalculates them.
 
+## MVP verification and demonstration
+
+The cross-platform Phase 6 verifier builds and removes only a dedicated `agentscope-phase6-verify` Compose environment and volume. From `backend/`:
+
+```powershell
+uv run python -m mvp_verify clean
+```
+
+It migrates an empty database, checks service health, runs passing and contradiction flows, verifies review/benchmark idempotency, interrupts and recovers PostgreSQL/backend/frontend, runs the full parallel Playwright suite, performs 5 passing plus 5 contradiction repeatability sessions, prints safe machine-readable results, and cleans up in `finally`.
+
+To verify repeatability against an already running development stack:
+
+```powershell
+uv run python -m mvp_verify repeatability --base-url http://localhost:8000 --namespace phase6-repeatability --passing-runs 5 --contradiction-runs 5
+```
+
+The verifier measures client-observed local latency with a monotonic timer. These observations are not server-internal measurements or a production SLA.
+
+See:
+
+- [Academic demonstration runbook](docs/DEMO_RUNBOOK.md)
+- [Measured MVP evaluation](docs/MVP_EVALUATION.md)
+
+
 ## Frontend development
 
 The frontend uses fresh server-side reads through `AGENTSCOPE_API_BASE_URL`; it does not expose the backend URL through `NEXT_PUBLIC_*` or query PostgreSQL directly.
@@ -198,8 +233,8 @@ From `backend/`:
 
 ```powershell
 uv sync --extra dev --python 3.12
-uv run ruff format --check app tests alembic simulator
-uv run ruff check app tests alembic simulator
+uv run ruff format --check app tests alembic simulator mvp_verify
+uv run ruff check .
 uv run python -m pytest -v
 ```
 
@@ -223,6 +258,9 @@ uv run alembic upgrade head
 `0005_phase5_benchmark_score` adds `benchmarks`, `benchmark_runs`, `metrics`, and `scores`, with composite ownership foreign keys, formula/component constraints, one-run uniqueness, and used-definition immutability. It creates no Alert or post-MVP evaluation tables.
 
 ## Known limitations
+- Operational logs use privacy-safe JSON allowlisting and request IDs; no log storage or distributed tracing is included.
+- GitHub Actions contains checks only and no deployment job; remote CI remains unverified until a pull request exists.
+- The clean verifier evaluates isolated local Compose behavior, not a production topology.
 
 - No authentication, authorization, multi-tenant security policy, or production deployment hardening.
 - No real-time transport; frontend data is refreshed only by navigation or an explicit page retry.

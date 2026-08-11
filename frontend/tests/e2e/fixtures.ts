@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { test as base } from "@playwright/test";
 
@@ -43,17 +44,22 @@ function seedScenario(scenario: Scenario, namespace: string): SeedResult {
   return result;
 }
 
-export const test = base.extend<object, { seededSessions: SeededSessions }>({
-  seededSessions: [
-    async ({}, use, workerInfo) => {
-      const namespace = "playwright-" + workerInfo.project.name + "-" + workerInfo.workerIndex;
-      await use({
-        passing: seedScenario("passing", namespace),
-        contradiction: seedScenario("contradiction", namespace),
-      });
-    },
-    { scope: "worker" },
-  ],
+export const test = base.extend<{ seededSessions: SeededSessions }>({
+  seededSessions: async ({}, provideFixture, testInfo) => {
+    const identity = [
+      testInfo.project.name,
+      testInfo.workerIndex,
+      testInfo.retry,
+      ...testInfo.titlePath,
+    ].join(":");
+    const suffix = createHash("sha256").update(identity).digest("hex").slice(0, 12);
+    const namespace =
+      "playwright-" + testInfo.project.name + "-" + testInfo.workerIndex + "-" + suffix;
+    await provideFixture({
+      passing: seedScenario("passing", namespace),
+      contradiction: seedScenario("contradiction", namespace),
+    });
+  },
 });
 
 export { expect } from "@playwright/test";
