@@ -8,8 +8,9 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-from mvp_verify.clean import DEFAULT_PROJECT_NAME, run_clean_verification
+from mvp_verify.clean import run_clean_verification
 from mvp_verify.client import MvpVerificationClient, human_summary, run_repeatability
+from mvp_verify.evidence import write_evaluation_evidence
 from simulator.fixtures import Scenario
 
 
@@ -39,7 +40,9 @@ def main() -> None:
     repeat_parser.add_argument("--output")
 
     clean_parser = subparsers.add_parser("clean")
-    clean_parser.add_argument("--project-name", default=DEFAULT_PROJECT_NAME)
+    clean_parser.add_argument("--project-name")
+    clean_parser.add_argument("--diagnostics-dir")
+    clean_parser.add_argument("--evidence-output")
     clean_parser.add_argument("--skip-browser", action="store_true")
     clean_parser.add_argument("--output")
 
@@ -70,7 +73,10 @@ def main() -> None:
     result = run_clean_verification(
         project_name=args.project_name,
         run_browser=not args.skip_browser,
+        diagnostics_dir=Path(args.diagnostics_dir) if args.diagnostics_dir else None,
     )
+    if args.evidence_output:
+        write_evaluation_evidence(result, Path(args.evidence_output))
     _emit(result, args.output)
 
 
