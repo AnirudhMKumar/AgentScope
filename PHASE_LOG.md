@@ -215,3 +215,20 @@ This file is append-only for phase history. Correct mistakes with a new entry ra
 - **Warnings/limitations:** the inherited Windows CRLF checkout warning remains and unrelated files were not reformatted; Vitest reports its upstream CJS deprecation warning. Authentication/authorization and production deployment are absent; `decided_by` remains caller-supplied; execution remains synchronous; simulator evidence cannot establish real-agent performance; one rule and one benchmark limit generalizability.
 - **Scope boundary:** no real-agent adapter, Alert, extra review rule, extra benchmark/formula, analytics/ranking/leaderboard, authentication/authorization, streaming, Redis/Celery, production deployment, artifact blob storage, or Phase 7 code was added.
 - **Remaining work / next allowed action:** independent audit and team review of Phase 6. Do not open a pull request, merge, or start Phase 7 until approval.
+
+
+---
+
+## 2026-08-11 - Phase 6 - Audit remediation
+
+- **Scope:** corrected clean-verifier isolation, failure diagnostics/cleanup semantics, CI artifact wiring, and reproducible latency evidence only.
+- **Verifier isolation:** default runs now generate a unique cryptographic `agentscope-phase6-verify-<suffix>` project name; explicit valid names remain supported and cleanup targets only that exact project.
+- **Failure handling:** diagnostics are redacted and written outside the repository by default; explicit diagnostics directories are supported. Primary verification failures retain precedence over secondary cleanup/diagnostic failures.
+- **Evidence:** added `docs/evidence/phase6-mvp-evaluation.json`, generated from a fresh verifier run with anonymized samples and validated aggregates.
+- **Scope boundary:** no migration, domain contract, product feature, PR, or Phase 7 work was added.
+
+- **Final remediation verification:** two concurrent full clean verifiers completed successfully with distinct generated project names and independent resources; each verified 10 sessions / 120 events and removed only its own resources. A real controlled post-startup failure preserved the original error, wrote one 6,544-byte sanitized diagnostic only to a unique temporary directory, and left no repository-root log. Focused tests cover the four error-precedence cases and bounded (three-attempt) port-collision retry behavior.
+- **Exact checks:** backend Ruff format check passed; `uv run ruff check .` passed; both `uv run pytest -q` and `uv run python -m pytest -q` passed **146** tests. Frontend ESLint and TypeScript passed; Vitest passed **43** tests in 9 files; production build passed; Playwright passed **12** tests using 4 workers across desktop and mobile. CI YAML parsed locally with read-only permissions and isolated run-derived Compose naming; remote Actions are not claimed.
+- **Final clean verifier:** `agentscope-phase6-verify-6aef2b2d30` completed with migration `0005_phase5_benchmark_score`, healthy services, passing score **100**, contradiction score **50**, PostgreSQL/backend/frontend recovery, request-limit checks, browser verification, and 10-session / 120-event repeatability. Dedicated resources were removed afterward.
+- **Evidence source of truth:** `docs/evidence/phase6-mvp-evaluation.json` was regenerated from that successful run at `2026-08-11T14:37:54.161865+00:00` against source commit `8a2865e83496ac208fac8cf933418688777a036c`. It has 120 sanitized samples: minimum **12.594 ms**, median **35.739 ms**, nearest-rank p95 **68.373 ms**, maximum **1453.540 ms**; structural and privacy validation passed. These are local observations, not an SLA.
+- **Remaining work:** focused independent remediation re-audit and human review; do not open a PR, merge, or start Phase 7.

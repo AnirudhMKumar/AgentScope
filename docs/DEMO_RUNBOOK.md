@@ -26,10 +26,10 @@ For an isolated verification that never removes the normal development volume:
 ```powershell
 Set-Location backend
 uv sync --extra dev --python 3.12
-uv run python -m mvp_verify clean
+uv run python -m mvp_verify clean --evidence-output ../docs/evidence/phase6-mvp-evaluation.json
 ```
 
-The equivalent POSIX command is `cd backend && uv sync --extra dev --python 3.12 && uv run python -m mvp_verify clean`. The verifier uses Compose project `agentscope-phase6-verify`, free host ports, a dedicated volume, and automatic cleanup.
+The equivalent POSIX command is `cd backend && uv sync --extra dev --python 3.12 && uv run python -m mvp_verify clean`. The verifier generates a unique `agentscope-phase6-verify-<suffix>` Compose project by default; an explicit safe project name is optional. Each run uses dedicated free host ports and labeled resources, so concurrent runs clean up only their own containers, network, and volume. Failure diagnostics are redacted, capped, and written only to a temporary or explicitly supplied diagnostics directory; a primary verification failure is never replaced by secondary diagnostics or cleanup errors.
 
 ## 5. Service URLs
 

@@ -57,6 +57,17 @@ Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22+, pnpm 
 
 FastAPI OpenAPI, Swagger, and Redoc remain disabled.
 
+## Phase 6 verification artifacts
+
+Run a clean isolated verification with generated verifier ownership and a sanitized, reproducible latency artifact:
+
+```powershell
+Set-Location backend
+uv run python -m mvp_verify clean --evidence-output ../docs/evidence/phase6-mvp-evaluation.json
+```
+
+Each default run generates a unique `agentscope-phase6-verify-...` Compose project; `--project-name` is optional and is accepted only for that safe prefix. Independent project names, network/volume labels, runtime credentials, and selected ports keep concurrent verifier runs isolated. Diagnostics are written only after failures, to a temporary directory unless `--diagnostics-dir` is supplied; they are redacted, capped at 64 KiB, and never become a repository-root log. A primary verification error remains primary if diagnostics or cleanup also fail.
+
 ## Public API
 
 Platform routes:
